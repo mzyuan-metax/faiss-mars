@@ -1,0 +1,280 @@
+{
+  "source": "static-gpu-header-extraction",
+  "module": "faiss",
+  "version": "?",
+  "names": {
+    "GpuResourcesProvider": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "BBQQuantizer": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "Dataset": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuParameterSpace": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "ToCPUCloner": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "ToGpuCloner": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "ToGpuClonerMultiple": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuProgressiveDimIndexFactory": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuClonerOptions": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuMultipleClonerOptions": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuDistanceParams": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IcmEncoderShards": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIcmEncoder": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIcmEncoderFactory": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexConfig": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndex": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "BinaryFlatIndex": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexBinaryFlatConfig": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexBinaryFlat": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IndexFlat": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IndexFlatL2": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IndexFlatIP": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "FlatIndex": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexFlatConfig": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexFlat": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexFlatL2": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexFlatIP": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IVFBase": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVFConfig": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVF": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IndexIVFFlat": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IVFFlat": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVFFlatConfig": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVFFlat": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IndexIVFPQ": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "IVFPQ": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVFPQConfig": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVFPQ": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVFScalarQuantizerConfig": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuIndexIVFScalarQuantizer": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuResources": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "AllocInfo": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "AllocRequest": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuMemoryReservation": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuResourcesProviderFromInstance": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "StandardGpuResourcesImpl": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "StandardGpuResources": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuOptimalKMeansState": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuOptimalKMeansParams": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuOptimalKMeansCombiner": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuOptimalKMeansBlockLoaderState": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    },
+    "GpuOptimalKMeansBlockLoader": {
+      "kind": "class",
+      "members": [],
+      "gpu": true
+    }
+  },
+  "cuvs_only_names": [
+    "BinaryCuvsCagra",
+    "Dataset",
+    "GpuIndexBinaryCagra",
+    "IndexHNSWCagra",
+    "CuvsCagra",
+    "IVFPQBuildCagraConfig",
+    "IVFPQSearchCagraConfig",
+    "AllNeighborsCagraConfig",
+    "GpuIndexCagraConfig",
+    "SearchParametersCagra",
+    "GpuIndexCagra"
+  ]
+}

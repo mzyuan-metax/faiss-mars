@@ -1,0 +1,188 @@
+# AGENTS.md — faiss-mars
+
+> 面向 AI agent 与开发者：本仓库是什么、如何编译与测试、移植概要，以及实机关键坑。
+> 本文件不含厂商源码细节与运维凭据。上游 Faiss 自带的 agent 指南移存
+> [docs/upstream-agents.md](docs/upstream-agents.md)（上游开发约定，仅供上游贡献参考）。
+
+## 1. 仓库概述
+
+- **项目**：[facebookresearch/faiss](https://github.com/facebookresearch/faiss)（高效相似度
+  搜索与稠密向量聚类库，C++ 核心 + SWIG Python 绑定），内部版本线 **v1.16.1**
+  （上游 tag，commit 44f29b1；版本单一事实源=`CMakeLists.txt` `project(VERSION)`）。
+- **Mars 版本**：`faiss1.16.1.hpcc3.10.2.6`（wheel 本地版本段
+  `1.16.1+faiss1.16.1.hpcc3.10.2.6`——点分形态与生态 torch wheel
+  `+torch2.13.1.hpcc3.10.2.6` 先例一致；连字符形态在 PEP 427 wheel 文件名中有分隔歧义，故不取）。
+- **目标栈**：Mars HTHPCC（hpcc）宿主机，**CPU 路线**（g++ 直编，无 CUDA 依赖面）。
+- **移植概要**：**零源码语义改动**——上游 C++ 核心与 SWIG 绑定原样构建
+  （`FAISS_ENABLE_GPU=OFF` + `FAISS_OPT_LEVEL=dd` 运行时 SIMD dispatch + OpenBLAS 替代
+  BLAS/LAPACK + 捆绑入 wheel）；唯一树内适配 = `faiss/CMakeLists.txt` dd 块
+  `-mavx512fp16` 编译器能力探测剥离（GCC<12 无此 flag；SPR SQ kernel 实证仅用
+  VNNI+BF16 内禀、零 FP16 内禀——构建系统层适配，语义不变，详见 §5.1）。
+  构建编排 = 根目录 `build_mars.sh`；验证/覆盖率工具 = `tools/`。
+- **wheel 形态**：`faiss-1.16.1+faiss1.16.1.hpcc3.10.2.6-cp312-cp312-manylinux_2_35_x86_64.whl`
+  （dist 名=faiss，import=faiss 不变，API 使用方式不变；cp312 版本特定，未启用 abi3）。
+- **分支**：`main`（基线）+ `v1.16.1`（版本分支）。
+- **覆盖率**：见 [COVERAGE.md](COVERAGE.md)（API 100% vs 官方 faiss-cpu；索引 108/108；
+  cuvs 用例级替代矩阵衔接）。
+
+## 2. 迁移规则与工具
+
+- 本包**无符号迁移/命名转换**（零禁串风险面=上游源码原样；推送前仍跑子串级审计）。
+- 通用方法论：`mars-hpcc-offline-build` 技能（离线真机 venv 编译运行）；
+  发布规范：`mars-hpcc-github` 技能。
+- 上游开发约定（风格/测试/索引设计）：[docs/upstream-agents.md](docs/upstream-agents.md)。
+
+## 3. 目录结构
+
+- `faiss/` — 上游 C++ 核心（索引实现 + SIMD dd 派发 + `python/` SWIG 绑定）。
+- `faiss/python/` — SWIG 接口（`swigfaiss.swig`）、loader（CPU 指令集选模块）、
+  class/extra/array wrappers、`setup.py`（旧式打包路径=wheel 布局权威参照）。
+- `c_api/` — C API（本包 `FAISS_ENABLE_C_API=OFF` 不构建）。
+- `tests/` — 上游 C++/Python 测试（`BUILD_TESTING=OFF` 不构建；Python 测试可独立跑）。
+- `demos/ benchs/ tutorial/ perf_tests/` — 上游示例/基准（`FAISS_ENABLE_EXTRAS=OFF` 不构建）。
+- `contrib/` — Python 扩展包（faiss.contrib*：torch 集成/e_means/optimal_kmeans 等，入 wheel）。
+- `tools/` — **本移植新增**：`build_mars.sh` 配套验证/覆盖率工具
+  （`verify_recall.py` Track A、`oracle_protocol.py` Track B、`api_coverage.py` 覆盖率、
+  `diag_probe.py` 诊断探针）。
+- `docs/upstream-agents.md` — 上游 agent 指南（移存）。
+- `COVERAGE.md` — 覆盖率报告（索引/API/cuvs 替代矩阵）。
+- `build_mars.sh` — 一键构建编排（venv→OpenBLAS→cmake→install→捆绑→wheel）。
+
+## 4. 构建指南
+
+### 4.1 前置（真机）
+
+- Ubuntu 22.04 x86_64，g++ 11.4（C++20 + `<bit>` 支持——`build_mars.sh` 内置探针门禁）。
+- `/opt/conda/bin/python3.12`（基础解释器；生态 Python=3.12）。
+- 离线 wheels 目录（`DEPS_DIR`）：cmake(<4)/ninja/swig(≥4.2)/numpy(cp312)/packaging/
+  setuptools/wheel/pip——本地 PyPI 下载后 tar 带入（air-gapped）。
+- OpenBLAS 源码树（`OPENBLAS_SRC`，v0.3.34 实证）——真机无系统 BLAS/LAPACK，faiss
+  `find_package(BLAS REQUIRED)` 硬依赖。
+- 本仓源码树（含 `build_mars.sh`）。
+
+### 4.2 环境变量（完整口径）
+
+```bash
+export PY_BASE=/opt/conda/bin/python3.12        # 基础解释器
+export VENV=$HOME/venv-faiss                    # 构建 venv（脚本自建）
+export DEPS_DIR=$HOME/faiss-mars-work-src/deps  # 离线 wheels
+export OPENBLAS_SRC=$HOME/faiss-mars-work-src/openblas-src
+export OPENBLAS_TARGET=HASWELL                  # 广基线（AVX2/FMA）
+export BUILD_DIR=$HOME/faiss-mars-build         # 构建/staging/wheel 输出
+export JOBS=5                                   # 限核口径（§4.5）
+export HPCC=/opt/hpcc                           # SDK 版本探测源（Version.txt）
+```
+
+### 4.3 构建步骤
+
+```bash
+cd faiss-mars
+taskset -c 0-7 nice -n 10 bash build_mars.sh            # 全量（首建）
+# 续 build（增量）：
+SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
+```
+
+流程（`build_mars.sh` 六步，日志落 `$BUILD_DIR/logs/`）：
+0. 探针：g++ C++20 `<bit>`（countr_zero/popcount/bit_width constexpr）编译门禁。
+1. venv：`python3.12 -m venv` + 离线 pip（cmake/ninja/swig/numpy/packaging/setuptools/wheel）。
+2. OpenBLAS：`make -j$JOBS TARGET=$OPENBLAS_TARGET USE_OPENMP=1`（产物在源码根
+   `libopenblas_<target>p-r<ver>.so`，SONAME=`libopenblas.so.0`）。
+3. cmake（Ninja）：`-DFAISS_ENABLE_GPU=OFF -DFAISS_ENABLE_PYTHON=ON -DFAISS_OPT_LEVEL=dd
+   -DBUILD_SHARED_LIBS=ON -DBUILD_TESTING=OFF -DFAISS_ENABLE_MKL=OFF
+   -DFAISS_ENABLE_EXTRAS=OFF -DFAISS_ENABLE_C_API=OFF -DBLAS_LIBRARIES=<openblas>
+   -DLAPACK_LIBRARIES=<openblas> -DPython3_EXECUTABLE=<venv> -DSWIG_EXECUTABLE=<venv>
+   -DCMAKE_MAKE_PROGRAM=<venv ninja> -DCMAKE_INSTALL_RPATH=$ORIGIN`。
+4. `cmake --install` → `$BUILD_DIR/staging/faiss/`（包树：libfaiss.so + _swigfaiss.so +
+   swigfaiss.py + py 文件 + contrib/）。
+5. 捆绑：OpenBLAS 实体库按 SONAME 拷入 `staging/faiss/`（libfaiss.so RUNPATH=$ORIGIN
+   就地解析——免 auditwheel 自足 wheel）。
+6. wheel：生成 pyproject（dist=faiss，version=`1.16.1+faiss1.16.1.hpcc3.10.2.6`，
+   package-data 含 `*.so.*`/contrib 数据文件）→ `pip wheel --no-build-isolation` →
+   tag 重 stamp `cp312-cp312-manylinux_2_35_x86_64`（setuptools 无 build_ext 步骤会误判
+   py3-none-any）→ sha256 落盘。
+
+### 4.4 产物与安装实测
+
+- wheel：`$BUILD_DIR/dist/faiss-1.16.1+faiss1.16.1.hpcc3.10.2.6-cp312-cp312-manylinux_2_35_x86_64.whl`
+  （~14 MB；sha256 见 `$BUILD_DIR/dist/SHA256SUMS`）。
+- 安装：`pip install <wheel>`（独立 venv；numpy>=1.25 + packaging 为运行依赖）。
+  实测：本地版本段解析 OK、`import faiss` OK（RUNPATH 链生效）、冒烟搜索 OK。
+- **禁装 fa-venv**（生态主 venv，严禁 pip install 污染）；测试用 `~/venv-faiss-test`，
+  官方参照用 `~/venv-faiss-ref`。
+
+### 4.5 内存/资源提示（实机口径）
+
+- 共享真机：编译/CPU 测试一律 `taskset -c 0-7 nice -n 10` + `JOBS=4~6`（禁 -j16）。
+- SWIG 生成物 `swigfaiss_wrap.cxx` ~12.4 MB 单编译单元——编译峰值内存数 GB（真机 2 TB 无虞）。
+- dd 模式全量构建（-j5 限核）约 10-15 min；OpenBLAS 全量约 5-10 min；增量续 build 秒级。
+- 构建 detached：`nohup setsid ... < /dev/null &` + 独立轮询（单条 ssh <280s）。
+
+## 5. 已知问题与规避（实机编译/验证总结）
+
+1. **GCC 11.4 无 `-mavx512fp16`**（faiss dd 块 SPR per-file flags 含之）→ 规避：
+   `faiss/CMakeLists.txt` dd 块改 `check_cxx_compiler_flag` 守护剥离（本包唯一树内适配；
+   `sq-avx512-spr.cpp` 实证仅用 VNNI+BF16 内禀——`_mm512_dpbusd_epi32`/`_mm512_dpbf16_ps`，
+   GCC 11.4 头文件均声明、`-mavx512vnni/-mavx512bf16` 实证可编译）。
+2. **OpenBLAS 产物位置/命名**：实体库在源码根（非 `lib/`），`libopenblas.so(.0)` 为软链；
+   SONAME=`libopenblas.so.0` → 捆绑文件必须按 SONAME 命名（DT_NEEDED 匹配）。
+3. **setuptools wheel tag 误判**：预构建 .so 直接入包（无 build_ext）→ tag=py3-none-any →
+   `build_mars.sh` 重 stamp cp312-cp312-manylinux_2_35_x86_64。
+4. **package-data 缺 `*.so.*`**：`libopenblas.so.0` 不被 `*.so` 匹配 → 显式列入；
+   contrib 数据文件（torch/README.md、e_means/figure/* 等）需显式 package-data（68/68 对齐官方）。
+5. **SDK Version.txt 带 `Version:` 前缀** → 版本探测需 `sed 's/[^0-9.]//g'`。
+6. **验证脚本 API 坑（faiss 1.16.1 实证）**：
+   - `METRIC_INNER_PRODUCT` 返回**原始点积、降序**（非负点积）——暴力基准须同口径；
+   - 二值索引 hamming 为整数 → top-k labels 序受平局影响，精确性门禁用**排序距离多重集全等**；
+   - `nprobe`/`efSearch` 为搜索时参数、**不序列化**——read_index 后须显式重设；
+   - `IndexHNSW` 为抽象基类（add 报 "use IndexHNSWFlat instead"）→ 用 `IndexHNSWFlat`；
+   - `IndexScalarQuantizer(d, qtype, metric)` 参数序（qtype 在前）；
+   - `Kmeans` 无 `assignments` 属性 → 用 `km.assign(x)`；
+   - 二值向量须 `np.packbits`（d bits → d/8 bytes，否则 `assert d == code_size`）。
+7. **各向同性高斯数据 = IVF 最坏情况**（nprobe=16/100 召回 ~0.005——官方 wheel 对照实验
+   三方一致）→ 召回门禁设在聚类（mixture-of-gaussians、查询点同簇）数据上；IVF 机制门禁用
+   全扫描==精确（nprobe=nlist）。
+8. **IVFPQ 紧聚类召回可为 0**（簇内 top-k 间隙 < PQ 近似误差；官方 wheel 同值对照）→
+   MEASURED 无门禁项；语义等价由 oracle（索引文件跨构建加载对拍）覆盖。
+9. SWIG 4.5.1（pip wheel）× faiss 1.16.1 接口实证兼容（生成 12.4 MB wrapper 零错误；
+   生成 py 为包相对导入 `from . import _swigfaiss`）。
+10. faiss-gpu 参照 wheel（138.8 MB）本地下载网络超时未获取 → 上游全集 GPU 面改静态提取
+    （`api_coverage.py extract-gpu-static`）；如获取 wheel 可一步交叉复核（COVERAGE.md §2.2）。
+
+## 6. 验证状态（真机已完成，2026-12-23）
+
+- ✅ 构建：g++ 11.4 + cmake 3.31.10 + Ninja + SWIG 4.5.1 + OpenBLAS 0.3.34（HASWELL/OpenMP）
+  + numpy 2.5.5；dd 运行时 SIMD dispatch；wheel 14 MB 自足（捆绑 OpenBLAS，$ORIGIN）。
+- ✅ **Track A（绝对验证）12/12 PASS，stderr 0 字节（零 HCR 门禁）**：FlatL2/FlatIP 精确
+  （rel err ~3e-7）、BinaryFlat 排序距离逐位一致、IVFFlat 全扫描==精确、HNSW efSearch 单调、
+  序列化 round-trip、kmeans sanity、聚类召回 IVFFlat=1.0000 / HNSW=0.9910 / SQ(fp16)=0.9440 /
+  factory=1.0000（IVFPQ=MEASURED，官方对照同值）。数据：`tools/verify_recall.py` →
+  `verify_recall.json`。
+- ✅ **Track B（官方 oracle）4/4 PASS**：vs 官方 faiss-cpu 1.16.1 wheel（独立 venv），
+  flat/ivfflat/hnsw/ivfpq labels 100% 全等；ivfflat/hnsw/ivfpq 距离**逐位一致**；
+  flat rel err 3.7e-7（OpenBLAS 版本差）→ **语义等价实证**。协议：`tools/oracle_protocol.py`。
+- ✅ **API 覆盖率 100.0%**（751/751 vs 官方 faiss-cpu，成员级 0 不匹配）；vs 上游全集
+  94.11%（751/798，缺 47=GPU 面）；索引 108/108（=官方 wheel 面 100%）。
+  产物：`tools/api_coverage.py` → COVERAGE.md §5.3 清单。
+- ✅ pip install 实测：本地版本段 `1.16.1+faiss1.16.1.hpcc3.10.2.6` 解析/安装/导入 OK。
+- 逐项数据与复现命令：[COVERAGE.md](COVERAGE.md) §5。
+
+## 7. 已知限制/边界
+
+1. **CPU-only**：GPU 索引族（GpuIndex* 47 名）不构建——faiss/gpu=32-lane warp CUDA kernel 面
+   （79 .cu + 76 处 asm/PTX 引用）与 Mars 64-lane warp + cu-bridge 无 PTX 指令级翻译
+   架构性不兼容；重写=项目级工作量（诚实定界）。GPU 加速场景替代=hcFaiss 厂商包路线
+   （不在 SDK 安装内，渠道待确认）。
+2. **cuVS Cagra 族（GPU 侧）未构建**；CPU 侧 `IndexHNSWCagra`（faiss 1.16.1 自带）已支持。
+   cuvs 特有索引（VAMANA/SCANN/tiered/ball_cover/composite）无 faiss 对应。
+3. **cp312-only** wheel（未启用 abi3；CMake 留 SKBUILD_SABI_VERSION 路径可重建）。
+4. BLAS=OpenBLAS 0.3.34 HASWELL 基线（非 MKL；广谱 x86_64 可运行，非本机最优调优）。
+5. `IndexIVFRaBitQSSD`（磁盘 IVF）未绑定=上游 CPU wheel 同态（FAISS_ENABLE_DISK_IVF=OFF）。
+6. C API / demo / benchs / tutorial 不构建（上游 wheel 同态开关）。
+7. contrib.torch 需 torch（可选依赖，与上游同态）。
+8. IndexIVFPQ 召回对数据分布敏感（使用方调优职责）。
+
+## 8. 相关技能
+
+- `mars-hpcc-offline-build` —— 离线真机 venv 编译运行方法论（本包构建口径来源）。
+- `mars-hpcc-github` —— 发布规范（README/AGENTS/审计/孤儿提交/Release）。
+- `mars-hpcc-dev-libraries` —— SDK 库索引（hcFaiss 手册语境：GPU 加速面替代路线参照）。

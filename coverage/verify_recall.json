@@ -1,0 +1,95 @@
+{
+  "faiss_version": "1.16.1",
+  "numpy": "2.5.5",
+  "python": "3.12.11",
+  "seeds": {
+    "isotropic": 1234,
+    "clustered": 5678
+  },
+  "checks": {
+    "IndexFlatL2": {
+      "kind": "exact",
+      "labels_exact_match": true,
+      "max_abs_dist_err": 3.814697265625e-05,
+      "max_rel_dist_err": 3.6065015413105635e-07,
+      "pass": true
+    },
+    "IndexFlatIP": {
+      "kind": "exact",
+      "labels_exact_match": true,
+      "max_abs_dist_err": 1.33514404296875e-05,
+      "max_rel_dist_err": 2.850189093759576e-07,
+      "pass": true
+    },
+    "IndexBinaryFlat": {
+      "kind": "exact",
+      "sorted_dist_multiset_match": true,
+      "labels_exact_match": false,
+      "pass": true
+    },
+    "IndexIVFFlat_mechanism": {
+      "kind": "mechanism",
+      "fullscan_labels_equal_exact": true,
+      "isotropic_recall_at_16_of_100": 0.005,
+      "pass": true
+    },
+    "IndexHNSWFlat_monotonic": {
+      "kind": "mechanism",
+      "recall_ef64": 0.156,
+      "recall_ef256": 0.801,
+      "pass": true
+    },
+    "serialization_roundtrip": {
+      "kind": "sanity",
+      "pass": true
+    },
+    "kmeans": {
+      "kind": "sanity",
+      "centroids_finite": true,
+      "assignment_matches_nearest": true,
+      "pass": true
+    },
+    "IndexIVFFlat": {
+      "kind": "recall",
+      "recall_at_k": 1.0,
+      "k": 10,
+      "nprobe": 16,
+      "nlist": 100,
+      "data": "clustered",
+      "pass": true
+    },
+    "IndexHNSWFlat": {
+      "kind": "recall",
+      "recall_at_k": 0.991,
+      "k": 10,
+      "data": "clustered",
+      "pass": true
+    },
+    "IndexScalarQuantizer": {
+      "kind": "recall",
+      "recall_at_k": 0.944,
+      "k": 10,
+      "data": "clustered",
+      "pass": true
+    },
+    "IndexIVFPQ": {
+      "kind": "recall",
+      "recall_at_k": 0.0,
+      "k": 10,
+      "m": 8,
+      "nbits": 8,
+      "data": "clustered",
+      "gated": false,
+      "pass": true
+    },
+    "index_factory_IVF100_Flat": {
+      "kind": "recall",
+      "recall_at_k": 1.0,
+      "k": 10,
+      "data": "clustered",
+      "pass": true
+    }
+  },
+  "elapsed_sec": 16.5,
+  "overall_pass": true
+}

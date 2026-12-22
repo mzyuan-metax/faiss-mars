@@ -1,0 +1,31 @@
+{
+  "mars_version": "1.16.1",
+  "oracle_version": "1.16.1",
+  "indexes": {
+    "flat": {
+      "labels_exact_match": true,
+      "label_match_fraction": 1.0,
+      "max_rel_distance_err": 3.6779187687504895e-07,
+      "pass": true
+    },
+    "ivfflat": {
+      "labels_exact_match": true,
+      "label_match_fraction": 1.0,
+      "max_rel_distance_err": 0.0,
+      "pass": true
+    },
+    "hnsw": {
+      "labels_exact_match": true,
+      "label_match_fraction": 1.0,
+      "max_rel_distance_err": 0.0,
+      "pass": true
+    },
+    "ivfpq": {
+      "labels_exact_match": true,
+      "label_match_fraction": 1.0,
+      "max_rel_distance_err": 0.0,
+      "pass": true
+    }
+  },
+  "overall_pass": true
+}

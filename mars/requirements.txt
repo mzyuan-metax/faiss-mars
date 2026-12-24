@@ -1,0 +1,7 @@
+# faiss-mars 运行依赖（单一事实源；精确版本锁定）
+# 安装：pip install -r mars/requirements.txt
+# 离线真机：bash mars/scripts/install_deps.sh（--no-index --find-links wheelhouse）
+# 说明：faiss 本体的 C++/SWIG 构建依赖（cmake/ninja/swig/OpenBLAS 源码等）
+#       由 build_mars.sh 管理，见 mars/QUICK_START.md §1。
+numpy>=1.25
+packaging>=21

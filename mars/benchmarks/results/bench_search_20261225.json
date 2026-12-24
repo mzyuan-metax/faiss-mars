@@ -1,0 +1,82 @@
+{
+  "header": {
+    "faiss_version": "1.16.1",
+    "python": "3.12.11",
+    "machine": "x86_64",
+    "cpu_model": "x86_64",
+    "threads": 8,
+    "seed": 20261225,
+    "workload": {
+      "nbase": 100000,
+      "d": 128,
+      "nq": 1000,
+      "k": 10,
+      "data": "mixture-of-gaussians (64 centers)"
+    },
+    "note": "absolute values under stated conditions; no Mars SDK same-caliber baseline applies to this CPU-route library"
+  },
+  "results": [
+    {
+      "index": "IndexFlatL2",
+      "nbase": 100000,
+      "d": 128,
+      "nq": 1000,
+      "k": 10,
+      "add_sec": 0.028,
+      "best_qps": 2984.3,
+      "avg_latency_ms": 0.361
+    },
+    {
+      "index": "IndexIVFFlat",
+      "nbase": 100000,
+      "d": 128,
+      "nq": 1000,
+      "k": 10,
+      "add_sec": 3.368,
+      "best_qps": 28911.2,
+      "avg_latency_ms": 0.0542,
+      "train_sec": 23.193,
+      "params": {
+        "nlist": 1024,
+        "nprobe": 16
+      }
+    },
+    {
+      "index": "IndexHNSWFlat",
+      "nbase": 100000,
+      "d": 128,
+      "nq": 1000,
+      "k": 10,
+      "add_sec": 35.601,
+      "best_qps": 10540.1,
+      "avg_latency_ms": 0.1423,
+      "params": {
+        "M": 32,
+        "efConstruction": 200,
+        "efSearch": 64
+      }
+    },
+    {
+      "index": "IndexIVFPQ",
+      "nbase": 100000,
+      "d": 128,
+      "nq": 1000,
+      "k": 10,
+      "add_sec": 3.851,
+      "best_qps": 25965.8,
+      "avg_latency_ms": 0.0546,
+      "train_sec": 4.709,
+      "params": {
+        "nlist": 1024,
+        "m": 16,
+        "nbits": 8,
+        "nprobe": 16
+      }
+    }
+  ],
+  "recall_at_k_vs_bruteforce": {
+    "IndexIVFFlat": 0.9626,
+    "IndexHNSWFlat": 0.9597,
+    "IndexIVFPQ": 0.0439
+  }
+}

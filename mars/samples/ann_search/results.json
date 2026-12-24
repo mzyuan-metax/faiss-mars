@@ -1,0 +1,28 @@
+{
+  "faiss_version": "1.16.1",
+  "workload": {
+    "nbase": 50000,
+    "d": 128,
+    "nq": 1000,
+    "k": 10
+  },
+  "indices": {
+    "IndexFlatL2": {
+      "type": "exact",
+      "search_sec": 0.0261,
+      "qps": 38250.0
+    },
+    "IndexIVFFlat": {
+      "type": "approx (nlist=256, nprobe=16)",
+      "search_sec": 0.0079,
+      "qps": 126038.0,
+      "recall_at_10": 0.9986
+    },
+    "IndexHNSWFlat": {
+      "type": "approx (M=32, efConstruction=200, efSearch=64)",
+      "search_sec": 0.006,
+      "qps": 167205.3,
+      "recall_at_10": 0.9859
+    }
+  }
+}

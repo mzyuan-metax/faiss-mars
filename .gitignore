@@ -32,3 +32,6 @@ faiss/python/swigfaiss_sve.swig
 # Python package build outputs
 /dist/
 /*.egg-info/
+
+# mars test run artifacts (regenerable via mars/tests/run_all.sh)
+mars/tests/results/

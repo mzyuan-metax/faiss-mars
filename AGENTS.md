@@ -21,7 +21,8 @@
   构建编排 = 根目录 `build_mars.sh`；验证/覆盖率工具 = `tools/`。
 - **wheel 形态**：`faiss-1.16.1+faiss1.16.1.hpcc3.10.2.6-cp312-cp312-manylinux_2_35_x86_64.whl`
   （dist 名=faiss，import=faiss 不变，API 使用方式不变；cp312 版本特定，未启用 abi3）。
-- **分支**：`main`（基线）+ `v1.16.1`（版本分支）。
+- **分支**：`main`（基线）+ `1.16.1`（版本分支，与上游 tag 字面对齐；两分支
+  树一致——2026-12-25 `git diff --stat` 零差异实证）。
 - **覆盖率**：见 [COVERAGE.md](COVERAGE.md)（API 100% vs 官方 faiss-cpu；索引 108/108；
   cuvs 用例级替代矩阵衔接）。
 
@@ -47,6 +48,11 @@
 - `docs/upstream-agents.md` — 上游 agent 指南（移存）。
 - `COVERAGE.md` — 覆盖率报告（索引/API/cuvs 替代矩阵）。
 - `build_mars.sh` — 一键构建编排（venv→OpenBLAS→cmake→install→捆绑→wheel）。
+- `mars/` — **本移植新增**（§6A 规范目录）：`README/QUICK_START/ENV/PERF/PROMPT` +
+  `docs/`（PORT-HISTORY/KNOWN-ISSUES/PORT-DIFF/UPSTREAM-TRACK）+ `reports/`（四态清单）+
+  `tests/`（`run_all.sh` 一键 runner + `test_dd_dispatch.py`）+ `benchmarks/`（脚本+原始数据）+
+  `samples/`（ann_search demo）+ `scripts/`（install_deps.sh）+ `requirements.txt` +
+  `README.orig.md`（上游 README 备份）。
 
 ## 4. 构建指南
 
@@ -148,7 +154,7 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
 10. faiss-gpu 参照 wheel（138.8 MB）本地下载网络超时未获取 → 上游全集 GPU 面改静态提取
     （`api_coverage.py extract-gpu-static`）；如获取 wheel 可一步交叉复核（COVERAGE.md §2.2）。
 
-## 6. 验证状态（真机已完成，2026-12-23）
+## 6. 验证状态（真机已完成，2026-12-23；2026-12-25 全量复核）
 
 - ✅ 构建：g++ 11.4 + cmake 3.31.10 + Ninja + SWIG 4.5.1 + OpenBLAS 0.3.34（HASWELL/OpenMP）
   + numpy 2.5.5；dd 运行时 SIMD dispatch；wheel 14 MB 自足（捆绑 OpenBLAS，$ORIGIN）。
@@ -165,6 +171,41 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
   产物：`tools/api_coverage.py` → COVERAGE.md §5.3 清单。
 - ✅ pip install 实测：本地版本段 `1.16.1+faiss1.16.1.hpcc3.10.2.6` 解析/安装/导入 OK。
 - 逐项数据与复现命令：[COVERAGE.md](COVERAGE.md) §5。
+
+### 6.1 2026-12-25 全量复核（功能测试闭环，零源码改动）
+
+真机（venv-faiss-test 装 HEAD 对应 wheel + venv-faiss-ref 官方参照）一键 runner
+`mars/tests/run_all.sh` 实跑：**PASS=10 FAIL=0 SKIP=0**（相对路径自检通过）：
+
+- ✅ env probe / import / 版本段 OK；
+- ✅ **dd 运行时 SIMD dispatch 7/7 PASS**（`mars/tests/test_dd_dispatch.py`）：
+  `has_dynamic_dispatch()=True`；本机（Xeon Platinum 8462Y+，SPR）分派至
+  **AVX512_SPR** 级且与 /proc/cpuinfo 能力一致；`get_dispatched_level()==get_level()`；
+  AVX2/AVX512/VPOPCNT/SPR 四级均编译在库；**AVX2 降级回退后搜索仍逐位精确**
+  （-mavx512fp16 剥离后运行时分派正确性实证）；非法层级（ARM_NEON）正确抛错；
+  dd 构建加载单一通用 SWIG 模块（`faiss.swigfaiss`）；
+- ✅ Track A 12/12 PASS（复核 2026-12-23 结论）；
+- ✅ Track B oracle 4/4 PASS：flat/ivfflat/hnsw/ivfpq labels 100% 全等
+  （match_fraction=1.0）、ivfflat/hnsw/ivfpq 距离 rel err=0.0（逐位一致）；
+- ✅ API surface：751/751=100.0%、成员级 0 不匹配（vs 入库官方参照 surface）；
+- ✅ 索引面：108/108（全集口径 108/141=76.6%，GPU/cuVS 定界）。
+
+### 6.2 测试覆盖明细（§5A 四态）
+
+- 涉及类别：**算子（索引/算法面）** + **函数 API**（无 CLI/服务/Web 面）。
+- 四态清单：[mars/reports/ops-coverage.md](mars/reports/ops-coverage.md)（索引 108✅/
+  GPU+cuVS 33❌/初判 0/转支持 0）、[mars/reports/api-coverage.md](mars/reports/api-coverage.md)
+  （API 751✅/GPU 面 47❌/初判 0/转支持 0）——原因均具体、与
+  [mars/docs/KNOWN-ISSUES.md](mars/docs/KNOWN-ISSUES.md) 互引。
+- 复现入口：`bash mars/tests/run_all.sh`（一键六步；oracle 步条件依赖参照 venv，
+  缺失时 SKIP 并注明）；测试条件与数据：[COVERAGE.md](COVERAGE.md) §5、
+  [mars/PERF.md](mars/PERF.md)（基准绝对值）。
+
+### 6.3 审计记录
+
+| 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
+|---|---|---|---|---|---|
+| 2026-12-25 | 全树红线（推送前） | main 树（docs/tests/mars/ 新增后） | 见下（audit.sh 实跑结论） | — | — |
 
 ## 7. 已知限制/边界
 

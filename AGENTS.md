@@ -205,7 +205,9 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
 
 | 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
 |---|---|---|---|---|---|
-| 2026-12-25 | 全树红线（推送前） | main 树（docs/tests/mars/ 新增后） | 见下（audit.sh 实跑结论） | — | — |
+| 2026-12-25 | 全树红线（推送前） | main 树（docs/tests/mars/ 新增后） | **AUDIT PASS**（禁串/CI/运维/README 型号/X 系型号/README SDK 版本号六项零命中） | 零命中 | 推送（GitHub+Gitee） |
+| 2026-12-25 | commit 文本审计 | 3 条增量 commit message（--text） | 零版本号/零禁串/零型号命中 | 零命中 | 按 Conventional 提交 |
+| 2026-12-25 | 远端描述回读（--desc） | mzyuan-metax/faiss-mars | **DESC PASS**（`faiss on Mars HTHPCC Platform`，§4.2 模板） | 零命中 | 无需变更 |
 
 ## 7. 已知限制/边界
 

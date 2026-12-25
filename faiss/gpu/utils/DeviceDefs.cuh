@@ -46,7 +46,7 @@ __forceinline__ __device__ void warpFence() {
 #endif
 
 // We validate this against the actual architecture in device initialization
-constexpr int kWarpSize = 32;
+constexpr int kWarpSize = 64; /* MARS HTHPCC: 64-lane warp */
 
 // This is a memory barrier for intra-warp writes to shared memory.
 __forceinline__ __device__ void warpFence() {

@@ -47,7 +47,7 @@ inline __device__ unsigned int getByte(uint64_t v, int pos, int width) {
     return getBitfield(v, pos, width);
 }
 
-#ifdef USE_AMD_ROCM
+#if 1 /* MARS: portable C++ load/store path */
 
 template <int NumSubQuantizers>
 struct LoadCode32 {};

@@ -23,7 +23,7 @@
 namespace faiss {
 namespace gpu {
 
-#ifdef USE_AMD_ROCM
+#if 1 /* MARS: portable C++ load/store path */
 
 template <typename T>
 struct LoadStore {

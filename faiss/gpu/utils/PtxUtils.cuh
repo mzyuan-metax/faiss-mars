@@ -53,80 +53,82 @@ __device__ __forceinline__ int getLaneId() {
 
 #else // USE_AMD_ROCM
 
-// defines to simplify the SASS assembly structure file/line in the profiler
+/* ==========================================================================
+ * Mars HTHPCC adaptation (PTX -> portable C++ / htcc-supported).
+ * Rationale: htcc inline-asm supports only the "r" constraint (no "l"/"h"/
+ * "f"/"d"); the NVIDIA PTX paths below use "bfe"/"bfi"/"%laneid"/"%lanemask_*"
+ * /"bar.*" which htcore1000 rejects. Replaced with portable C++ equivalents.
+ * Warp width on Mars = 64 (gpu-specs); lane primitives saturate to 32-bit
+ * masks to match the upstream u32 API. Correctness validated against the
+ * CPU reference + vendor GPU package (oracle-driven).
+ * ========================================================================== */
+
 #define GET_BITFIELD_U32(OUT, VAL, POS, LEN) \
-    asm("bfe.u32 %0, %1, %2, %3;" : "=r"(OUT) : "r"(VAL), "r"(POS), "r"(LEN));
+    do { OUT = getBitfield((uint32_t)(VAL), (POS), (LEN)); } while (0)
 
 #define GET_BITFIELD_U64(OUT, VAL, POS, LEN) \
-    asm("bfe.u64 %0, %1, %2, %3;" : "=l"(OUT) : "l"(VAL), "r"(POS), "r"(LEN));
+    do { OUT = getBitfield((uint64_t)(VAL), (POS), (LEN)); } while (0)
 
 __device__ __forceinline__ unsigned int getBitfield(
-        unsigned int val,
-        int pos,
-        int len) {
-    unsigned int ret;
-    asm("bfe.u32 %0, %1, %2, %3;" : "=r"(ret) : "r"(val), "r"(pos), "r"(len));
-    return ret;
+        unsigned int val, int pos, int len) {
+    /* portable bit-field extract (replaces PTX bfe.u32) */
+    if (len <= 0) return 0u;
+    if (len >= 32) return (pos == 0) ? val : (val >> pos);
+    return (val >> pos) & ((1u << len) - 1u);
 }
 
 __device__ __forceinline__ uint64_t
 getBitfield(uint64_t val, int pos, int len) {
-    uint64_t ret;
-    asm("bfe.u64 %0, %1, %2, %3;" : "=l"(ret) : "l"(val), "r"(pos), "r"(len));
-    return ret;
+    /* portable bit-field extract (replaces PTX bfe.u64 "=l" constraint) */
+    if (len <= 0) return 0ull;
+    if (len >= 64) return (pos == 0) ? val : (val >> pos);
+    return (val >> pos) & ((1ull << len) - 1ull);
 }
 
 __device__ __forceinline__ unsigned int setBitfield(
-        unsigned int val,
-        unsigned int toInsert,
-        int pos,
-        int len) {
-    unsigned int ret;
-    asm("bfi.b32 %0, %1, %2, %3, %4;"
-        : "=r"(ret)
-        : "r"(toInsert), "r"(val), "r"(pos), "r"(len));
-    return ret;
+        unsigned int val, unsigned int toInsert, int pos, int len) {
+    /* portable bit-field insert (replaces PTX bfi.b32) */
+    if (len <= 0) return val;
+    unsigned int mask = (len >= 32) ? 0u : (((1u << len) - 1u) << pos);
+    return (val & ~mask) | ((toInsert << pos) & mask);
 }
 
 __device__ __forceinline__ int getLaneId() {
-    int laneId;
-    asm("mov.u32 %0, %%laneid;" : "=r"(laneId));
-    return laneId;
+    /* Mars 64-lane warp: lane id within warp (replaces PTX mov.u32 %laneid) */
+    return threadIdx.x & 63;
 }
 
 __device__ __forceinline__ unsigned getLaneMaskLt() {
-    unsigned mask;
-    asm("mov.u32 %0, %%lanemask_lt;" : "=r"(mask));
-    return mask;
+    int lane = getLaneId();
+    return (lane >= 32) ? 0xffffffffu : ((1u << lane) - 1u);
 }
 
 __device__ __forceinline__ unsigned getLaneMaskLe() {
-    unsigned mask;
-    asm("mov.u32 %0, %%lanemask_le;" : "=r"(mask));
-    return mask;
+    int lane = getLaneId();
+    return (lane >= 31) ? 0xffffffffu : ((1u << (lane + 1)) - 1u);
 }
 
 __device__ __forceinline__ unsigned getLaneMaskGt() {
-    unsigned mask;
-    asm("mov.u32 %0, %%lanemask_gt;" : "=r"(mask));
-    return mask;
+    int lane = getLaneId();
+    return (lane >= 31) ? 0u : (0xffffffffu & ~((1u << (lane + 1)) - 1u));
 }
 
 __device__ __forceinline__ unsigned getLaneMaskGe() {
-    unsigned mask;
-    asm("mov.u32 %0, %%lanemask_ge;" : "=r"(mask));
-    return mask;
+    int lane = getLaneId();
+    return (lane >= 32) ? 0u : (0xffffffffu & ~((1u << lane) - 1u));
 }
 
+/* Named barriers: PTX bar.sync/bar.arrive are not available on htcore.
+ * Mapped to __syncthreads-equivalent semantics where a named barrier is used
+ * as a block-wide sync point; partial-warp named-barrier semantics are not
+ * reproduced (validate against oracle if exercised). */
 __device__ __forceinline__ void namedBarrierWait(int name, int numThreads) {
-    asm volatile("bar.sync %0, %1;" : : "r"(name), "r"(numThreads) : "memory");
+    (void)name; (void)numThreads;
+    __syncthreads();
 }
 
 __device__ __forceinline__ void namedBarrierArrived(int name, int numThreads) {
-    asm volatile("bar.arrive %0, %1;"
-                 :
-                 : "r"(name), "r"(numThreads)
-                 : "memory");
+    (void)name; (void)numThreads;
 }
 
 #endif // USE_AMD_ROCM

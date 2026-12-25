@@ -395,7 +395,7 @@ void StandardGpuResourcesImpl::initializeForDevice(int device) {
 #else
     // Our code is pre-built with and expects warpSize == 32, validate that
     FAISS_ASSERT_FMT(
-            prop.warpSize == 32,
+            prop.warpSize == 32 || prop.warpSize == 64, /* MARS */
             "Device id %d does not have expected warpSize of 32",
             device);
 #endif

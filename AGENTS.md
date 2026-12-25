@@ -214,7 +214,9 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
 1. **CPU-only**：GPU 索引族（GpuIndex* 47 名）不构建——faiss/gpu=32-lane warp CUDA kernel 面
    （79 .cu + 76 处 asm/PTX 引用）与 Mars 64-lane warp + cu-bridge 无 PTX 指令级翻译
    架构性不兼容；重写=项目级工作量（诚实定界）。GPU 加速场景替代=hcFaiss 厂商包路线
-   （不在 SDK 安装内，渠道待确认）。
+   （**已获取并真机验证**：`hpcc-hcfaiss-1.10.0` GPU 包，GpuIndexFlat/IVFFlat/IVFPQ/IVFSQ
+   GPU 搜索与 CPU 逐位一致，HNSW/独立 SQ 无 GPU clone——能力面 + 选型口径见
+   COVERAGE.md §3.1.1；厂商包 1.10.0 vs 本包 1.16.1 版本代差为现况约束）。
 2. **cuVS Cagra 族（GPU 侧）未构建**；CPU 侧 `IndexHNSWCagra`（faiss 1.16.1 自带）已支持。
    cuvs 特有索引（VAMANA/SCANN/tiered/ball_cover/composite）无 faiss 对应。
 3. **cp312-only** wheel（未启用 abi3；CMake 留 SKBUILD_SABI_VERSION 路径可重建）。

@@ -80,7 +80,7 @@ StandardGpuResources / GpuAutoTune / GpuCloner / GpuDistance / GpuIcmEncoder / D
 
 | # | 不支持项 | 原因 | 替代路径 |
 |---|---|---|---|
-| 3.1 | **GPU 索引族**（GpuIndexFlat/IVFFlat/IVFPQ/IVFScalarQuantizer/BinaryFlat + GpuResources/AutoTune/Cloner/Distance/IcmEncoder/Dataset 等 47 名） | faiss/gpu = CUDA 32-lane warp kernel 面（79 个 .cu + 69 .cuh，76 处内联 asm/PTX 引用，5 文件用 warp shuffle/ballot，17 文件依赖 cub/thrust，GpuOptimalKMeans 用 cooperative kernel）；Mars 64-lane warp + cu-bridge 无 PTX 指令级翻译 + htcc asm 仅 32 位整型 → **架构性不兼容，直接翻译死路，重写=项目级工作量**（诚实定界，非本工程范围） | CPU 索引面（本包主力，oracle 实证语义等价）；GPU 加速面 = hcFaiss 厂商包路线（不在 SDK 安装内，获取渠道待确认——CUVS_ASSESSMENT §3.5） |
+| 3.1 | **GPU 索引族**（GpuIndexFlat/IVFFlat/IVFPQ/IVFScalarQuantizer/BinaryFlat + GpuResources/AutoTune/Cloner/Distance/IcmEncoder/Dataset 等 47 名） | faiss/gpu = CUDA 32-lane warp kernel 面（79 个 .cu + 69 .cuh，76 处内联 asm/PTX 引用，5 文件用 warp shuffle/ballot，17 文件依赖 cub/thrust，GpuOptimalKMeans 用 cooperative kernel）；Mars 64-lane warp + cu-bridge 无 PTX 指令级翻译 + htcc asm 仅 32 位整型 → **架构性不兼容，直接翻译死路，重写=项目级工作量**（诚实定界，非本工程范围） | CPU 索引面（本包主力，oracle 实证语义等价）；GPU 加速面 = hcFaiss 厂商包路线（**已获取并真机验证**，见 §3.1.1） |
 | 3.2 | **cuVS Cagra 族**（GpuIndexCagra / IndexHNSWCagra(GPU 侧) / CuvsCagra / IndexBinaryCagra / IVFPQ*Build/SearchCagraConfig / AllNeighborsCagraConfig / SearchParametersCagra 等 11 名，faiss-gpu-cuVS 变体专属） | 依赖 cuVS 栈；cuvs 移植定论=暂缓（CUVS_ASSESSMENT：CAGRA 族图引擎死路/暂缓，rmm/raft/cuda-bindings 三层前置） | **CPU 侧 `IndexHNSWCagra`（faiss 1.16.1 自带，本包已支持）** 承载 HNSW/Cagra 用例；其余 cuvs 特有索引（VAMANA/NN-Descent/SCANN/tiered 等）无 faiss 对应（§4） |
 | 3.3 | `IndexIVFRaBitQSSD`（磁盘 IVF RaBitQ） | `FAISS_ENABLE_DISK_IVF=OFF`（上游默认；需 libaio；Linux-only）——**官方 faiss-cpu wheel 亦未绑定**，与上游 CPU 发行一致 | 内存版 `IndexIVFRaBitQ` / `IndexRaBitQ`（本包已支持） |
 | 3.4 | MKL 后端路径 | `FAISS_ENABLE_MKL=OFF`（构建环境无 MKL） | OpenBLAS v0.3.34（HASWELL 基线，捆绑入 wheel；oracle 对拍实证语义等价） |
@@ -90,6 +90,38 @@ StandardGpuResources / GpuAutoTune / GpuCloner / GpuDistance / GpuIcmEncoder / D
 | 3.8 | Metal / SVS / ROCm 后端 | Metal=Apple 专属；SVS=Intel 专属运行时（上游默认 OFF）；ROCm=AMD GPU（上游默认 OFF） | 无（平台外） |
 | 3.9 | contrib.torch 运行时 | 可选依赖 torch（与上游同态；faiss 核心不依赖） | 装 torch 即启用（contrib 模块按需 import） |
 | 3.10 | 自定义 metric UDF（cuvs 对照） | faiss 无 cuvs 式 NVRTC 自定义距离 UDF 面 | METRIC_L2/IP/L1/Linf/Lp/CKBN 标准度量 + `Index` 子类自定义（C++/SWIG 扩展面在树内） |
+
+### 3.1.1 hcFaiss 厂商 GPU 包验证（2026-12-25 真机）
+
+厂商独立发布包 `hpcc-hcfaiss-1.10.0+b3.10.1.0`（deb/rpm/**Python wheel** 三形态，
+`faiss-1.10.0+hpcc3.10.1.11` wheel 283 MB；`_swigfaiss.so` 201 MB 链接 Mars 运行时
+libhcruntime/libhcblas/libhtomp/libhtkw + `wcuda*` 兼容层，依赖从 `/opt/hpcc` 解析——
+SDK 3.10.2.6 兼容其 3.10.1.11 构建）。隔离 venv（`~/venv-faiss-gpu`，numpy<2）离线安装
++ 导入 OK。**GPU 能力面映射**（`StandardGpuResources` + `index_cpu_to_gpu` + CPU 对拍）：
+
+| 索引 | GPU 支持 | 结果对拍 |
+|---|---|---|
+| IndexFlatL2（GpuIndexFlat） | ✅ | D/I 与 CPU 逐位一致 |
+| IndexIVFFlat | ✅ | D/I 一致 |
+| IndexIVFPQ | ✅ | D/I 一致 |
+| IndexIVFScalarQuantizer | ✅ | D/I 一致 |
+| IndexHNSWFlat | ❌ 无 GPU clone | `ToGpuCloner::clone_Index` 错误（faiss GPU 模块无 HNSW 实现，与上游一致） |
+| IndexScalarQuantizer（独立） | ❌ 无 GPU clone | 同上（IVFSQ 复合形态可用） |
+
+**GPU PASS 4/6**；GPU 跑后释放复核（ht-smi no process）。
+
+**选型口径**（双形态并存）：
+
+| 维度 | hcFaiss 厂商 GPU 包 | faiss-mars（本包，CPU） |
+|---|---|---|
+| 版本 | faiss **1.10.0** | faiss **1.16.1**（更新） |
+| GPU 加速 | ✅（Flat/IVFFlat/IVFPQ/IVFSQ） | ❌（CPU-only，本包定位） |
+| HNSW | ❌（无 GPU clone） | ✅（CPU `IndexHNSWFlat/HNSWCagra`，召回 0.9910） |
+| 源码改动 | 二进制包（不可改） | 零源码语义改动（可审计/可重建） |
+| 适用 | GPU 加速优先、Flat/IVF/PQ 族 | 最新版本、HNSW/Cagra、CPU、可重建审计 |
+
+**结论**：GPU 加速场景选厂商包（1.10.0，Flat/IVF/PQ/SQ 族 GPU）；最新版本 / HNSW/Cagra /
+可重建审计场景选 faiss-mars（1.16.1 CPU）。两者版本代差（1.10.0 vs 1.16.1）为现况约束。
 
 ## 4. cuvs 替代矩阵衔接（④）
 

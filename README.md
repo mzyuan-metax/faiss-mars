@@ -21,6 +21,8 @@ self-contained (bundled OpenBLAS, `$ORIGIN` runtime resolution).
 | Upstream version | Branch | Status | Highlights |
 |---|---|---|---|
 | 1.16.1 | `main`, `1.16.1` | Released (tag `v1.16.1`) | Full CPU index surface (108 types) + dd runtime SIMD dispatch + self-contained wheel |
+| 1.16.1 | `1.16.1-gpu` | Released (tag `v1.16.1-gpu`) | GPU source build (warp-64 + cooperative_groups); `GpuIndexFlat`/`GpuIndexIVF` family + GPU wheel |
+| 1.10.0 | `1.10.0` | Released (tag `v1.10.0`) | GPU source build (warp-64 + cooperative_groups); `GpuIndexFlat` + GPU wheel |
 
 ## 2. Features
 
@@ -50,9 +52,11 @@ self-contained (bundled OpenBLAS, `$ORIGIN` runtime resolution).
 **Not supported / known limits** (details: [AGENTS.md](AGENTS.md) §7,
 [COVERAGE.md](COVERAGE.md) §3):
 
-- GPU index families (`GpuIndex*`) and cuVS Cagra (GPU side) — the CUDA
-  32-lane warp kernel surface is architecturally incompatible with the Mars
-  64-lane warp model; honest scoping, CPU index surface is the replacement
+- GPU index families (`GpuIndex*`): **supported on the GPU branches** through the
+  warp-64 + cooperative_groups source-build adaptation
+  ([mars/GPU.md](mars/GPU.md)) — `GpuIndexFlatL2`/`GpuIndexIVFFlat` and the
+  wider `GpuIndex*` family build and run on Mars GPU; the CPU-route wheel
+  (`main`) does not build them. cuVS Cagra (GPU side) is not built
 - cuVS-specific index families (VAMANA/SCANN/tiered/ball_cover/composite)
   have no faiss counterpart
 - `IndexIVFRaBitQSSD` (disk IVF) not bound (same as the upstream CPU wheel)
@@ -99,13 +103,31 @@ Full prompt and constraints: [mars/PROMPT.md](mars/PROMPT.md).
 
 ## 5. Build
 
+CPU route — self-contained wheel (bundled OpenBLAS, `$ORIGIN` resolution):
+
 ```bash
 taskset -c 0-7 nice -n 10 bash build_mars.sh
 ```
 
+GPU route — Mars GPU source build. The 32-lane warp CUDA kernel surface is
+retargeted to the 64-lane warp model via `kWarpSize=64` + warp shuffles routed
+through `cooperative_groups`, global-memory access through the upstream portable
+C++ path, and PTX bit/lane primitives rewritten in C++:
+
+```bash
+bash build_mars_gpu.sh        # GPU-enabled libfaiss (cu-bridge toolchain)
+```
+
+The GPU wheel is produced by a manual-SWIG step (the cu-bridge CUDA detection
+pins CMake 3.27 while the SWIG `find_package(Python ...)` needs a newer CMake,
+so the Python extension is built outside CMake): `swig -DGPU_WRAPPER` → compile
+the wrapper against a `-fPIC` GPU `libfaiss` → link `_swigfaiss.so` → pack.
+
 Prerequisites: Mars HTHPCC host (Ubuntu 22.04 x86_64, g++ >= 11 with C++20),
-Python 3.12, offline dependency wheels and the OpenBLAS source tree. Detailed
-steps, environment variables and notes: [mars/QUICK_START.md](mars/QUICK_START.md).
+Python 3.12, offline dependency wheels and the OpenBLAS source tree; the GPU
+route additionally needs the cu-bridge toolchain and a Mars GPU. Detailed
+steps, environment variables and notes: [mars/QUICK_START.md](mars/QUICK_START.md)
+and [mars/GPU.md](mars/GPU.md).
 
 ## 6. Verify
 

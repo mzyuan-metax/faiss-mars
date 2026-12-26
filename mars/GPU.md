@@ -41,16 +41,23 @@ kit）。脚本头部注释列出全部环境变量覆盖项。
   浮点精度；nbase=2000 / nq=20 / d=32 / k=5）
 - ✅ **GpuIndexIVFFlat 真机对拍 CPU：PASS**（2026-12-26；FlatL2 + IVFFlat 双口径记入
   `v1.16.1-gpu` / `v1.10.0` Release 正文）
+- ✅ **GpuIndexIVFPQ 真机对拍 CPU：PASS**（2026-12-26；随机数据严格有序标签门禁，
+  `maxdist_err=7.2e-7` / 0 不匹配；1.16.1 / 1.10.0 双版本同结果。结构化数据平局口径
+  见 KNOWN-ISSUES KI-GPU-IVFPQ-TIE）
+- ✅ **GpuIndexIVFScalarQuantizer 真机对拍 CPU：PASS**（2026-12-26；QT_8bit，
+  `maxdist_err=5.7e-6` / 0 不匹配；1.16.1 / 1.10.0 双版本同结果）
 - ✅ **Python wheel、打包 / tag / Release：完成**（2026-12-26 双 Release：`v1.16.1-gpu` +
   `v1.10.0`；wheel 本地版本段 `+faiss<版本>.hpcc<SDK>`）
-- ⏳ IVFPQ / IVFSQ 族对拍：测试就绪，待 GPU 空闲窗口（共享机排队，严禁抢卡）
+
+> 四族齐 = 与厂商 GPU 包（`hpcc-hcfaiss-1.10.0`）验证通过集（Flat/IVFFlat/IVFPQ/IVFSQ）
+> 对齐；HNSW / 独立 SQ 两族两侧均无 GPU clone（上游 GPU 模块同构）。
 
 ## 已知边界
 
 - 源码自建路线聚焦 kernel 正确性；性能调优（OpenBLAS target、warp 占用率）为后续项。
 - `tiled_partition<64>` 要求 block 大小为 64 的倍数；子 warp（width < 64）语义需单独评估。
-- 完整功能测试闭环（mars/tests/ GPU runner）与覆盖率清单为后续项——当前
-  `mars/tests/run_all.sh` 为 CPU 路线面；GPU 对拍证据记入 Release 正文与本文件。
+- GPU 对拍测试已入库 `mars/tests/gpu/`（C++ 对拍源 + 真机构建/排队脚本 + README）；
+  并入 `run_all.sh` 一键 runner 为后续项（GPU 对拍需空闲卡窗口，默认 CPU runner 不承载）。
 ## 1.16.1 构建补遗（htcc 适配）
 
 - **CUDA 翻译单元需 C++17**：1.16.1 的 `platform_macros.h` 使用 C++17

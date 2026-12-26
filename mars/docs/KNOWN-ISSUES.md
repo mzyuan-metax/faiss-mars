@@ -68,7 +68,24 @@
 - **影响版本**：1.16.1（optimal_kmeans 为 1.16.x 新增模块）。
   **上游缺陷**：否（硬件能力差异）。**状态**：已定界（硬件级不支持）。
 
+## KI-08 结构化数据 PQ 距离平局 → top-k 成员选取实现相关（GPU vs CPU）
+
+- **现象**：平滑/结构化数据（sin 滑窗向量，d=32/nbase=5000/nlist=16/k=5）上
+  GpuIndexIVFPQ vs CPU IndexIVFPQ：距离全一致（`maxdist_err=3.8e-6`、dist_mismatch=0）
+  但有序标签 46% 不匹配（46/100）、邻居**集合** 13/20 查询不同。
+- **根因**：PQ 压缩（m=8×8bit）使平局组内不同向量的量化距离**精确相等**；CPU/GPU
+  列表扫描顺序不同 → 平局组内 top-k 代表选取不同。诊断实证：全部不匹配 rank 均为
+  精确平局（tied_rank_mismatch=46/46，两侧同 rank 距离相等；query 0 五邻 PQ 距离
+  全 = 31.1728）。**非计算错误**——随机数据下严格有序门禁 PASS（maxdist 7.2e-7 /
+  0 不匹配，1.16.1/1.10.0 双版本一致）。
+- **规避/口径**：IVFPQ 验证用随机数据（严格有序标签门禁）；结构化数据场景仅断言
+  距离门禁。faiss 近似索引语义：平局内 top-k 排序/成员选取无跨实现一致性保证
+  （IVFSQ QT_8bit 距离空间细、结构化数据亦无平局——有序门禁 PASS 不受影响）。
+- **影响版本**：1.16.1 / 1.10.0（GPU 路线）。**上游缺陷**：否（算法语义，非平台缺陷）。
+- **状态**：已定性（2026-12-26，平局诊断 `mars/tests/gpu/gpu_ivf_pqdiag_test.cpp`）。
+
 ## 初判不支持（待深挖）登记
 
-（无——GPU 索引族为架构性定界「不支持」而非初判待深挖，见
-`mars/reports/ops-coverage.md` 与 `mars/reports/api-coverage.md`。）
+（无——GPU 索引族原「架构性定界不支持」已经源码自建路线突破：Flat/IVFFlat/IVFPQ/IVFSQ
+四族真卡对拍 PASS（见 `mars/GPU.md`）；HNSW / 独立 SQ / cuVS 族仍不支持。四态清单的
+双 wheel（CPU/GPU）重定界为后续项，见 COVERAGE.md §3.1 注记。）

@@ -205,6 +205,10 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
   GPU+cuVS 33❌/初判 0/转支持 0）、[mars/reports/api-coverage.md](mars/reports/api-coverage.md)
   （API 751✅/GPU 面 47❌/初判 0/转支持 0）——原因均具体、与
   [mars/docs/KNOWN-ISSUES.md](mars/docs/KNOWN-ISSUES.md) 互引。
+  **注**：四态清单以 CPU wheel 为口径；GPU wheel 四族（Flat/IVFFlat/IVFPQ/IVFSQ）
+  真卡对拍 PASS 的「转支持」重定界为后续项（见 COVERAGE.md §3.1 注记）。
+- GPU 路线对拍测试：[mars/tests/gpu/](mars/tests/gpu/)（2026-12-26 入库；真机 C++ 对拍 +
+  排队 runner，见其 README）。
 - 复现入口：`bash mars/tests/run_all.sh`（一键六步；oracle 步条件依赖参照 venv，
   缺失时 SKIP 并注明）；测试条件与数据：[COVERAGE.md](COVERAGE.md) §5、
   [mars/PERF.md](mars/PERF.md)（基准绝对值）。
@@ -218,19 +222,21 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
 | 2026-12-25 | 远端描述回读（--desc） | mzyuan-metax/faiss-mars | **DESC PASS**（`faiss on Mars HTHPCC Platform`，§4.2 模板） | 零命中 | 无需变更 |
 | 2026-12-26 | 全树红线（推送前） | main 树（GPU 路线台账同步：GPU.md/AGENTS/COVERAGE） | **AUDIT PASS**（禁串/CI/运维/README 型号/X 系型号/README SDK 版本号六项零命中） | 零命中 | 推送（GitHub+Gitee） |
 | 2026-12-26 | commit 文本审计 | 增量 commit message（--text） | 零版本号/零禁串/零型号命中 | 零命中 | 按 Conventional 提交 |
+| 2026-12-26 | 全树红线（推送前） | main 树（IVFPQ/IVFSQ 对拍台账 + mars/tests/gpu/ 入库后） | **AUDIT PASS**（六项零命中） | 零命中 | 推送（GitHub+Gitee） |
+| 2026-12-26 | commit 文本审计 | IVFPQ/IVFSQ 对拍 commit message（--text） | 零版本号/零禁串/零型号命中 | 零命中 | 按 Conventional 提交 |
 
 ## 7. 已知限制/边界
 
 1. **GPU 索引族（GpuIndex* 47 名）**：源码自建路线已可用——工作线 `main`、版本分支
-   `1.16.1-gpu` / `1.10.0`（tag 已发布；GpuIndexFlatL2 + IVFFlat 真机对拍 CPU PASS，
-   2026-12-26，详见 [mars/GPU.md](mars/GPU.md)）。路线 = 激活并改写上游自带可移植路径
-   （warp-64 + cooperative_groups + ROCm C++ 访存 + PtxUtils C++ 化）；原「直接翻译=死路」
-   定界仍成立（32-lane warp 假设 + 79 .cu/76 处 asm/PTX 引用 vs 64-lane + 无 PTX 指令级
-   翻译）。剩余边界：IVFPQ/IVFSQ 族对拍待 GPU 空闲窗口；性能调优为后续项。GPU 加速场景
-   替代仍含 hcFaiss 厂商包路线（**已获取并真机验证**：`hpcc-hcfaiss-1.10.0` GPU 包，
-   GpuIndexFlat/IVFFlat/IVFPQ/IVFSQ GPU 搜索与 CPU 逐位一致，HNSW/独立 SQ 无 GPU clone
-   ——能力面 + 选型口径见 COVERAGE.md §3.1.1；厂商包 1.10.0 vs 本包 1.16.1 版本代差为
-   现况约束）。
+   `1.16.1-gpu` / `1.10.0`（tag 已发布；**Flat/IVFFlat/IVFPQ/IVFSQ 四族真卡对拍 CPU
+   全 PASS**，2026-12-26，详见 [mars/GPU.md](mars/GPU.md)；PQ 平局口径见
+   KNOWN-ISSUES KI-08）。路线 = 激活并改写上游自带可移植路径（warp-64 + cooperative_groups
+   + ROCm C++ 访存 + PtxUtils C++ 化）；原「直接翻译=死路」定界仍成立（32-lane warp 假设
+   + 79 .cu/76 处 asm/PTX 引用 vs 64-lane + 无 PTX 指令级翻译）。剩余边界：HNSW / 独立 SQ
+   无 GPU clone（上游 GPU 模块同构）；性能调优为后续项。GPU 加速场景替代仍含 hcFaiss
+   厂商包路线（**已获取并真机验证**：`hpcc-hcfaiss-1.10.0` GPU 包，GpuIndexFlat/IVFFlat/
+   IVFPQ/IVFSQ GPU 搜索与 CPU 逐位一致，HNSW/独立 SQ 无 GPU clone——能力面 + 选型口径见
+   COVERAGE.md §3.1.1；厂商包 1.10.0 vs 本包 1.16.1 版本代差为现况约束）。
 2. **cuVS Cagra 族（GPU 侧）未构建**；CPU 侧 `IndexHNSWCagra`（faiss 1.16.1 自带）已支持。
    cuvs 特有索引（VAMANA/SCANN/tiered/ball_cover/composite）无 faiss 对应。
 3. **cp312-only** wheel（未启用 abi3；CMake 留 SKBUILD_SABI_VERSION 路径可重建）。

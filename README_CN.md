@@ -19,6 +19,8 @@ Faiss 用 C++ 编写，带有完整的 Python/numpy 封装。本仓库是 Faiss 
 | 上游版本 | 分支 | 状态 | 要点 |
 |---|---|---|---|
 | 1.16.1 | `main`、`1.16.1` | 已发布（tag `v1.16.1`） | CPU 全索引面（108 类型）+ dd 运行时 SIMD 派发 + 自足 wheel |
+| 1.16.1 | `1.16.1-gpu` | 已发布（tag `v1.16.1-gpu`） | GPU 源码自建（warp-64 + cooperative_groups）；`GpuIndexFlat`/`GpuIndexIVF` 族 + GPU wheel |
+| 1.10.0 | `1.10.0` | 已发布（tag `v1.10.0`） | GPU 源码自建（warp-64 + cooperative_groups）；`GpuIndexFlat` + GPU wheel |
 
 ## 2. 特性
 
@@ -48,8 +50,10 @@ Faiss 用 C++ 编写，带有完整的 Python/numpy 封装。本仓库是 Faiss 
 **不支持 / 已知限制**（细节见 [AGENTS.md](AGENTS.md) §7、
 [COVERAGE.md](COVERAGE.md) §3）：
 
-- GPU 索引族（`GpuIndex*`）与 cuVS Cagra（GPU 侧）——CUDA 32-lane warp kernel
-  面与 Mars 64-lane warp 架构性不兼容，诚实定界；CPU 索引面为替代主力
+- GPU 索引族（`GpuIndex*`）：**GPU 分支经 warp-64 + cooperative_groups 源码
+  自建已支持**（见 [mars/GPU.md](mars/GPU.md)）——`GpuIndexFlatL2`/`GpuIndexIVFFlat`
+  及更宽 `GpuIndex*` 族可在 Mars GPU 上构建运行；CPU 路线 wheel（`main`）不构建
+  它们。cuVS Cagra（GPU 侧）不构建
 - cuvs 特有索引族（VAMANA/SCANN/tiered/ball_cover/composite）无 faiss 对应
 - `IndexIVFRaBitQSSD`（磁盘 IVF）未绑定（上游 CPU wheel 同态）
 - wheel 为 cp312 版本特定（未启用 abi3）
@@ -88,13 +92,29 @@ CPU 路线移植：FAISS_ENABLE_GPU=OFF + dd 运行时 SIMD 派发 + 捆绑 Open
 
 ## 5. 编译
 
+CPU 路线——自足 wheel（捆绑 OpenBLAS，`$ORIGIN` 解析）：
+
 ```bash
 taskset -c 0-7 nice -n 10 bash build_mars.sh
 ```
 
+GPU 路线——Mars GPU 源码自建。32-lane warp 的 CUDA kernel 面经
+`kWarpSize=64` + warp shuffle 改走 `cooperative_groups`、global 访存走上游
+可移植 C++ 路径、PTX 位/lane 原语 C++ 化，重定向到 64-lane warp 模型：
+
+```bash
+bash build_mars_gpu.sh        # GPU 版 libfaiss（cu-bridge 工具链）
+```
+
+GPU wheel 由手工 SWIG 步骤产出（cu-bridge 的 CUDA 检测绑定 CMake 3.27，而
+SWIG 的 `find_package(Python ...)` 需更高版本 CMake，故 Python 扩展在 CMake
+之外构建）：`swig -DGPU_WRAPPER` → 对 `-fPIC` 的 GPU `libfaiss` 编译 wrapper
+→ 链接 `_swigfaiss.so` → 打包。
+
 前置：Mars HTHPCC 宿主机（Ubuntu 22.04 x86_64，g++ >= 11 支持 C++20）、
-Python 3.12、离线依赖 wheels 与 OpenBLAS 源码树。详细步骤、环境变量与
-注意事项：[mars/QUICK_START.md](mars/QUICK_START.md)。
+Python 3.12、离线依赖 wheels 与 OpenBLAS 源码树；GPU 路线另需 cu-bridge
+工具链与 Mars GPU。详细步骤、环境变量与注意事项：
+[mars/QUICK_START.md](mars/QUICK_START.md) 与 [mars/GPU.md](mars/GPU.md)。
 
 ## 6. 验证
 

@@ -46,14 +46,14 @@ cmake "$HERE" \
   -DFAISS_ENABLE_EXTRAS=OFF \
   -DFAISS_ENABLE_MKL=OFF \
   -DFAISS_OPT_LEVEL=generic \
-  -DCMAKE_CUDA_FLAGS="$INC" \
+  -DCMAKE_CUDA_FLAGS="$INC -std=c++17 -DFAISS_MARS_NO_CP_ASYNC" \
   -DCMAKE_CXX_FLAGS="$INC" \
   -DBLAS_LIBRARIES="$OPENBLAS" \
   -DLAPACK_LIBRARIES="$OPENBLAS"
 
-cmake --build . --target faiss_gpu faiss -j "$(nproc)"
+cmake --build . --target faiss -j "$(nproc)"
 
 echo
 echo "Built:"
 echo "  $BUILD_DIR/faiss/libfaiss.a"
-echo "  $BUILD_DIR/faiss/gpu/libfaiss_gpu.a"
+echo "  (GPU objects linked into libfaiss.a on this version line)"

@@ -80,7 +80,7 @@ struct UKey { // non-negative sums: unsigned bit patterns, 3-input integer min
         return min(a, b);
     }
     static __device__ __forceinline__ type min3(type a, type b, type c) {
-        return __vimin3_u32(a, b, c);
+        return a < b ? (a < c ? a : c) : (b < c ? b : c); /* MARS: portable scalar 3-way min (replaces __vimin3_u32) */
     }
     static __device__ __forceinline__ bool changed(type a, type b) {
         return a != b;

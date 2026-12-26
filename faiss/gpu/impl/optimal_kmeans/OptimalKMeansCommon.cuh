@@ -174,7 +174,7 @@ __device__ __forceinline__ float wsum(const float* w, u64 z) {
 // gpu_optimal_kmeans_supported (they are sm_80 or later): plain copies
 // otherwise.
 __device__ __forceinline__ void cp_async16(void* smem, const void* gmem) {
-#if __CUDA_ARCH__ >= 800
+#if __CUDA_ARCH__ >= 800 && !defined(FAISS_MARS_NO_CP_ASYNC)
     unsigned s = static_cast<unsigned>(__cvta_generic_to_shared(smem));
     asm volatile(
             "cp.async.cg.shared.global [%0], [%1], 16;\n" ::"r"(s), "l"(gmem));
@@ -183,13 +183,13 @@ __device__ __forceinline__ void cp_async16(void* smem, const void* gmem) {
 #endif
 }
 __device__ __forceinline__ void cp_async_commit() {
-#if __CUDA_ARCH__ >= 800
+#if __CUDA_ARCH__ >= 800 && !defined(FAISS_MARS_NO_CP_ASYNC)
     asm volatile("cp.async.commit_group;\n" ::);
 #endif
 }
 template <int N>
 __device__ __forceinline__ void cp_async_wait() {
-#if __CUDA_ARCH__ >= 800
+#if __CUDA_ARCH__ >= 800 && !defined(FAISS_MARS_NO_CP_ASYNC)
     asm volatile("cp.async.wait_group %0;\n" ::"n"(N));
 #endif
 }

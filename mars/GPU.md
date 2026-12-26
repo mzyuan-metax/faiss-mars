@@ -45,3 +45,13 @@ kit）。脚本头部注释列出全部环境变量覆盖项。
 - 源码自建路线聚焦 kernel 正确性；性能调优（OpenBLAS target、warp 占用率）为后续项。
 - `tiled_partition<64>` 要求 block 大小为 64 的倍数；子 warp（width < 64）语义需单独评估。
 - 完整功能测试闭环（mars/tests/ runner）与覆盖率清单随打包阶段补齐。
+## 1.16.1 构建补遗（htcc 适配）
+
+- **CUDA 翻译单元需 C++17**：1.16.1 的 `platform_macros.h` 使用 C++17
+  `std::is_floating_point_v`，而 htcc 对 .cu 默认 C++14 → `build_mars_gpu.sh` 在
+  `CMAKE_CUDA_FLAGS` 置 `-std=c++17`（host 侧 faiss 顶层已 `CMAKE_CXX_STANDARD 20`）。
+- **optimal_kmeans 模块**（1.16.x 新增）：① `cp.async` PTX（sm_80、`l` 约束）经
+  `FAISS_MARS_NO_CP_ASYNC` 构建宏走源码自带 `#else` 可移植拷贝分支；② `__vimin3_u32`
+  （CUDA SIMD 内禀，htcc 无）→ 可移植标量 3-way min（与同组 `min2 = min(a,b)` 一致）。
+- **验证**：GpuIndexFlatL2 真机对拍 CPU **PASS**（maxdist_err 3.8e-6 / 0 不匹配）。
+  OptimalKMeans 索引数值对拍为后续项（Flat/IVF 不经过该模块）。

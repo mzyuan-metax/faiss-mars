@@ -1,7 +1,9 @@
-# faiss-mars GPU 路线（1.16.1 源码自建）
+# faiss-mars GPU 路线（源码自建）
 
-> 本分支 = facebookresearch/faiss **v1.16.1** → Mars HTHPCC 的 **GPU 源码自建**路线
-> （上游源码直接移植，非厂商二进制包）。CPU 路线（1.16.1，零源码语义改动）见 `main`。
+> 本文档覆盖 Mars HTHPCC **GPU 源码自建**路线（上游源码直接移植，非厂商二进制包），
+> 含两条版本线：**1.16.1**（版本分支 `1.16.1-gpu`，tag `v1.16.1-gpu`）与 **1.10.0**
+> （版本分支 `1.10.0`，tag `v1.10.0`）；工作线为 `main`。CPU 路线（零源码语义改动）
+> 见 `1.16.1` 版本分支。
 
 ## 路线定位
 
@@ -37,14 +39,18 @@ kit）。脚本头部注释列出全部环境变量覆盖项。
 
 - ✅ **GpuIndexFlatL2 真机对拍 CPU：PASS**（`maxdist_err=5.7e-6`、0 不匹配，逐位一致到
   浮点精度；nbase=2000 / nq=20 / d=32 / k=5）
-- ⏳ IVFFlat / IVFPQ / IVFSQ 族对拍：测试就绪，待 GPU 空闲窗口（共享机排队，严禁抢卡）
-- ⏳ Python wheel 绑定、打包 / tag / Release：IVF 对拍通过后进行
+- ✅ **GpuIndexIVFFlat 真机对拍 CPU：PASS**（2026-12-26；FlatL2 + IVFFlat 双口径记入
+  `v1.16.1-gpu` / `v1.10.0` Release 正文）
+- ✅ **Python wheel、打包 / tag / Release：完成**（2026-12-26 双 Release：`v1.16.1-gpu` +
+  `v1.10.0`；wheel 本地版本段 `+faiss<版本>.hpcc<SDK>`）
+- ⏳ IVFPQ / IVFSQ 族对拍：测试就绪，待 GPU 空闲窗口（共享机排队，严禁抢卡）
 
 ## 已知边界
 
 - 源码自建路线聚焦 kernel 正确性；性能调优（OpenBLAS target、warp 占用率）为后续项。
 - `tiled_partition<64>` 要求 block 大小为 64 的倍数；子 warp（width < 64）语义需单独评估。
-- 完整功能测试闭环（mars/tests/ runner）与覆盖率清单随打包阶段补齐。
+- 完整功能测试闭环（mars/tests/ GPU runner）与覆盖率清单为后续项——当前
+  `mars/tests/run_all.sh` 为 CPU 路线面；GPU 对拍证据记入 Release 正文与本文件。
 ## 1.16.1 构建补遗（htcc 适配）
 
 - **CUDA 翻译单元需 C++17**：1.16.1 的 `platform_macros.h` 使用 C++17

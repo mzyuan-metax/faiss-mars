@@ -40,7 +40,7 @@
 faiss 1.16.1 新增面（相对旧版本线）亦全部在列：EDEN / PiPNN / QINCo / NNDescent / Lattice /
 Panorama 系列 / RaBitQ 系列 / HNSW2Level / IndexFlat1D 等。
 
-### 1.3 GPU 索引族（未构建——定界见 §3.1）
+### 1.3 GPU 索引族（CPU 包不构建——定界见 §3.1；GPU 源码自建路线见 [mars/GPU.md](mars/GPU.md)）
 
 GpuIndexFlat / GpuIndexIVFFlat / GpuIndexIVFPQ / GpuIndexIVFScalarQuantizer / GpuIndexBinaryFlat
 （+ cuVS 变体 GpuIndexCagra / GpuIndexBinaryCagra）及其 Config 类、GpuResources /
@@ -80,7 +80,7 @@ StandardGpuResources / GpuAutoTune / GpuCloner / GpuDistance / GpuIcmEncoder / D
 
 | # | 不支持项 | 原因 | 替代路径 |
 |---|---|---|---|
-| 3.1 | **GPU 索引族**（GpuIndexFlat/IVFFlat/IVFPQ/IVFScalarQuantizer/BinaryFlat + GpuResources/AutoTune/Cloner/Distance/IcmEncoder/Dataset 等 47 名） | faiss/gpu = CUDA 32-lane warp kernel 面（79 个 .cu + 69 .cuh，76 处内联 asm/PTX 引用，5 文件用 warp shuffle/ballot，17 文件依赖 cub/thrust，GpuOptimalKMeans 用 cooperative kernel）；Mars 64-lane warp + cu-bridge 无 PTX 指令级翻译 + htcc asm 仅 32 位整型 → **架构性不兼容，直接翻译死路，重写=项目级工作量**（诚实定界，非本工程范围） | CPU 索引面（本包主力，oracle 实证语义等价）；GPU 加速面 = hcFaiss 厂商包路线（**已获取并真机验证**，见 §3.1.1） |
+| 3.1 | **GPU 索引族**（GpuIndexFlat/IVFFlat/IVFPQ/IVFScalarQuantizer/BinaryFlat + GpuResources/AutoTune/Cloner/Distance/IcmEncoder/Dataset 等 47 名） | faiss/gpu = CUDA 32-lane warp kernel 面（79 个 .cu + 69 .cuh，76 处内联 asm/PTX 引用，5 文件用 warp shuffle/ballot，17 文件依赖 cub/thrust，GpuOptimalKMeans 用 cooperative kernel）；Mars 64-lane warp + cu-bridge 无 PTX 指令级翻译 + htcc asm 仅 32 位整型 → **架构性不兼容，直接翻译死路，重写=项目级工作量**（诚实定界，非本工程范围） | CPU 索引面（本包主力，oracle 实证语义等价）；GPU 加速面 = hcFaiss 厂商包路线（**已获取并真机验证**，见 §3.1.1）+ **GPU 源码自建路线**（激活上游自带可移植路径；已发布，FlatL2+IVFFlat 真机对拍 PASS，见 [mars/GPU.md](mars/GPU.md)） |
 | 3.2 | **cuVS Cagra 族**（GpuIndexCagra / IndexHNSWCagra(GPU 侧) / CuvsCagra / IndexBinaryCagra / IVFPQ*Build/SearchCagraConfig / AllNeighborsCagraConfig / SearchParametersCagra 等 11 名，faiss-gpu-cuVS 变体专属） | 依赖 cuVS 栈；cuvs 移植定论=暂缓（CUVS_ASSESSMENT：CAGRA 族图引擎死路/暂缓，rmm/raft/cuda-bindings 三层前置） | **CPU 侧 `IndexHNSWCagra`（faiss 1.16.1 自带，本包已支持）** 承载 HNSW/Cagra 用例；其余 cuvs 特有索引（VAMANA/NN-Descent/SCANN/tiered 等）无 faiss 对应（§4） |
 | 3.3 | `IndexIVFRaBitQSSD`（磁盘 IVF RaBitQ） | `FAISS_ENABLE_DISK_IVF=OFF`（上游默认；需 libaio；Linux-only）——**官方 faiss-cpu wheel 亦未绑定**，与上游 CPU 发行一致 | 内存版 `IndexIVFRaBitQ` / `IndexRaBitQ`（本包已支持） |
 | 3.4 | MKL 后端路径 | `FAISS_ENABLE_MKL=OFF`（构建环境无 MKL） | OpenBLAS v0.3.34（HASWELL 基线，捆绑入 wheel；oracle 对拍实证语义等价） |
@@ -209,7 +209,7 @@ python tools/api_coverage.py indexes --mars ... --official ... --upstream-full .
 
 ## 6. 已知限制汇总（调用方须知）
 
-1. **CPU-only**：GPU 索引族不构建（§3.1）；性能=CPU 级（dd 运行时 SIMD dispatch，x86_64 通用）。
+1. **CPU-only**：GPU 索引族在 CPU 包不构建（§3.1；GPU 源码自建路线见 [mars/GPU.md](mars/GPU.md)）；性能=CPU 级（dd 运行时 SIMD dispatch，x86_64 通用）。
 2. **cp312-only** wheel（§3.7）。
 3. BLAS=OpenBLAS 0.3.34（HASWELL 基线，捆绑入 wheel，$ORIGIN 定位）；非 MKL（§3.4）。
 4. IndexIVFPQ 召回对数据分布敏感（§5.1 MEASURED 项）——PQ 参数调优属使用方职责。

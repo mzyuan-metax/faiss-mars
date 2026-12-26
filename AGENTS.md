@@ -12,17 +12,25 @@
 - **Mars 版本**：`faiss1.16.1.hpcc3.10.2.6`（wheel 本地版本段
   `1.16.1+faiss1.16.1.hpcc3.10.2.6`——点分形态与生态 torch wheel
   `+torch2.13.1.hpcc3.10.2.6` 先例一致；连字符形态在 PEP 427 wheel 文件名中有分隔歧义，故不取）。
-- **目标栈**：Mars HTHPCC（hpcc）宿主机，**CPU 路线**（g++ 直编，无 CUDA 依赖面）。
+- **目标栈**：Mars HTHPCC（hpcc）宿主机，**双路线**——CPU 路线（g++ 直编，无 CUDA 依赖面，
+  版本分支 `1.16.1`）+ GPU 源码自建路线（warp-64 + cooperative_groups，工作线 `main`；
+  版本分支 `1.16.1-gpu` / `1.10.0`，见 [mars/GPU.md](mars/GPU.md)）。
 - **移植概要**：**零源码语义改动**——上游 C++ 核心与 SWIG 绑定原样构建
   （`FAISS_ENABLE_GPU=OFF` + `FAISS_OPT_LEVEL=dd` 运行时 SIMD dispatch + OpenBLAS 替代
   BLAS/LAPACK + 捆绑入 wheel）；唯一树内适配 = `faiss/CMakeLists.txt` dd 块
   `-mavx512fp16` 编译器能力探测剥离（GCC<12 无此 flag；SPR SQ kernel 实证仅用
   VNNI+BF16 内禀、零 FP16 内禀——构建系统层适配，语义不变，详见 §5.1）。
   构建编排 = 根目录 `build_mars.sh`；验证/覆盖率工具 = `tools/`。
+  GPU 路线 = 激活并改写上游自带可移植路径（非 kernel 算法重写）：`kWarpSize=64` +
+  cooperative_groups shuffle + 上游 ROCm C++ global 访存 + PtxUtils 位原语 C++ 化 +
+  optimal_kmeans 可移植拷贝路径；构建编排 = 根目录 `build_mars_gpu.sh`，详见
+  [mars/GPU.md](mars/GPU.md)（warp-64 shuffle / PTX 替代配方维护于平台补丁仓
+  `mars-hpcc-sdk-patches`，GAPS #6/#23）。
 - **wheel 形态**：`faiss-1.16.1+faiss1.16.1.hpcc3.10.2.6-cp312-cp312-manylinux_2_35_x86_64.whl`
   （dist 名=faiss，import=faiss 不变，API 使用方式不变；cp312 版本特定，未启用 abi3）。
-- **分支**：`main`（基线）+ `1.16.1`（版本分支，与上游 tag 字面对齐；两分支
-  树一致——2026-12-25 `git diff --stat` 零差异实证）。
+- **分支**：`main`（GPU 源码自建工作线，含 CPU 全面）+ `1.16.1`（CPU 版本分支，与上游
+  tag 字面对齐）+ `1.16.1-gpu` / `1.10.0`（GPU 发布标记分支，对应 tag `v1.16.1-gpu` /
+  `v1.10.0`）。
 - **覆盖率**：见 [COVERAGE.md](COVERAGE.md)（API 100% vs 官方 faiss-cpu；索引 108/108；
   cuvs 用例级替代矩阵衔接）。
 
@@ -208,15 +216,21 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
 | 2026-12-25 | 全树红线（推送前） | main 树（docs/tests/mars/ 新增后） | **AUDIT PASS**（禁串/CI/运维/README 型号/X 系型号/README SDK 版本号六项零命中） | 零命中 | 推送（GitHub+Gitee） |
 | 2026-12-25 | commit 文本审计 | 3 条增量 commit message（--text） | 零版本号/零禁串/零型号命中 | 零命中 | 按 Conventional 提交 |
 | 2026-12-25 | 远端描述回读（--desc） | mzyuan-metax/faiss-mars | **DESC PASS**（`faiss on Mars HTHPCC Platform`，§4.2 模板） | 零命中 | 无需变更 |
+| 2026-12-26 | 全树红线（推送前） | main 树（GPU 路线台账同步：GPU.md/AGENTS/COVERAGE） | **AUDIT PASS**（禁串/CI/运维/README 型号/X 系型号/README SDK 版本号六项零命中） | 零命中 | 推送（GitHub+Gitee） |
+| 2026-12-26 | commit 文本审计 | 增量 commit message（--text） | 零版本号/零禁串/零型号命中 | 零命中 | 按 Conventional 提交 |
 
 ## 7. 已知限制/边界
 
-1. **CPU-only**：GPU 索引族（GpuIndex* 47 名）不构建——faiss/gpu=32-lane warp CUDA kernel 面
-   （79 .cu + 76 处 asm/PTX 引用）与 Mars 64-lane warp + cu-bridge 无 PTX 指令级翻译
-   架构性不兼容；重写=项目级工作量（诚实定界）。GPU 加速场景替代=hcFaiss 厂商包路线
-   （**已获取并真机验证**：`hpcc-hcfaiss-1.10.0` GPU 包，GpuIndexFlat/IVFFlat/IVFPQ/IVFSQ
-   GPU 搜索与 CPU 逐位一致，HNSW/独立 SQ 无 GPU clone——能力面 + 选型口径见
-   COVERAGE.md §3.1.1；厂商包 1.10.0 vs 本包 1.16.1 版本代差为现况约束）。
+1. **GPU 索引族（GpuIndex* 47 名）**：源码自建路线已可用——工作线 `main`、版本分支
+   `1.16.1-gpu` / `1.10.0`（tag 已发布；GpuIndexFlatL2 + IVFFlat 真机对拍 CPU PASS，
+   2026-12-26，详见 [mars/GPU.md](mars/GPU.md)）。路线 = 激活并改写上游自带可移植路径
+   （warp-64 + cooperative_groups + ROCm C++ 访存 + PtxUtils C++ 化）；原「直接翻译=死路」
+   定界仍成立（32-lane warp 假设 + 79 .cu/76 处 asm/PTX 引用 vs 64-lane + 无 PTX 指令级
+   翻译）。剩余边界：IVFPQ/IVFSQ 族对拍待 GPU 空闲窗口；性能调优为后续项。GPU 加速场景
+   替代仍含 hcFaiss 厂商包路线（**已获取并真机验证**：`hpcc-hcfaiss-1.10.0` GPU 包，
+   GpuIndexFlat/IVFFlat/IVFPQ/IVFSQ GPU 搜索与 CPU 逐位一致，HNSW/独立 SQ 无 GPU clone
+   ——能力面 + 选型口径见 COVERAGE.md §3.1.1；厂商包 1.10.0 vs 本包 1.16.1 版本代差为
+   现况约束）。
 2. **cuVS Cagra 族（GPU 侧）未构建**；CPU 侧 `IndexHNSWCagra`（faiss 1.16.1 自带）已支持。
    cuvs 特有索引（VAMANA/SCANN/tiered/ball_cover/composite）无 faiss 对应。
 3. **cp312-only** wheel（未启用 abi3；CMake 留 SKBUILD_SABI_VERSION 路径可重建）。
@@ -231,3 +245,7 @@ SKIP_OPENBLAS=1 CLEAN_BUILD=0 taskset -c 0-7 nice -n 10 bash build_mars.sh
 - `mars-hpcc-offline-build` —— 离线真机 venv 编译运行方法论（本包构建口径来源）。
 - `mars-hpcc-github` —— 发布规范（README/AGENTS/审计/孤儿提交/Release）。
 - `mars-hpcc-dev-libraries` —— SDK 库索引（hcFaiss 手册语境：GPU 加速面替代路线参照）。
+- `mars-hpcc-sdk-patches` —— 平台补丁仓：GPU 路线的 warp-64 shuffle 配方
+  （`recipes/htcc-warp64-cooperative-groups.md`）与 PTX→ROCm C++ 替代配方
+  （`recipes/ptx-rocm-cxx-substitution.md`）在此维护（GAPS #6/#23）——此部分在平台补丁
+  `mars-hpcc-sdk-patches` 中维护，非本仓自身适配成果。

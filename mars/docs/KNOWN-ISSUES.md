@@ -53,6 +53,21 @@
 - **影响版本**：1.16.1（上游固有行为）。**上游缺陷**：否。
 - **状态**：已规避（文档化）。
 
+## KI-07 optimal_kmeans GPU 硬件级不支持（shared memory 容量）
+
+- **现象**：`faiss.contrib.optimal_kmeans` 的 `version="GPU"` 在构造
+  `GpuOptimalKMeansCombiner` 时抛错：`gpu_optimal_kmeans_supported(device)` 失败。
+- **根因**：optimal_kmeans 的 GPU kernel 设计上需要 **87040 字节 (~85KB)
+  shared memory / block** 且 compute capability ≥ 8.0（NVIDIA sm_80+ 可配
+  100–228KB）；Mars htcore 每 block shared memory **< 85KB** → 构造函数硬件
+  门禁直接拒绝，kernel 无法启动。
+- **规避**：optimal_kmeans 在 Mars GPU **不使用**（硬件能力限制，非代码缺陷）；
+  CPU 参照路径（`version="py"` / `"C"`）正常可用。模块在 Mars 上**可完整编译**
+  （warp-64 + cooperative_groups 适配 + min3 标量替代 + cp.async 可移植化），
+  仅运行期受 shared memory 容量硬件门禁。降 smem 需求需重写 kernel = 项目级。
+- **影响版本**：1.16.1（optimal_kmeans 为 1.16.x 新增模块）。
+  **上游缺陷**：否（硬件能力差异）。**状态**：已定界（硬件级不支持）。
+
 ## 初判不支持（待深挖）登记
 
 （无——GPU 索引族为架构性定界「不支持」而非初判待深挖，见
